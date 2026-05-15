@@ -2,73 +2,159 @@
 <html lang="en">
 
 <head>
-  <title>AI object detection</title>
+  <title>AI Object Detection</title>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#102a43">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/css/materialize.min.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script src="https://unpkg.com/ml5@0.12.2/dist/ml5.min.js" type="text/javascript"></script>
 </head>
 
 <body>
-  <h2 id="loadingText">Loading...</h2>
-  <!-- video with size of 0px because of chrome -->
-  <video playsinline autoplay muted controls="true" id="video"></video>
-  <br><br>
-  <canvas id="c1"></canvas>
-  <br><br>
-  <table>
-    <tr>
-      <td>AI:</td>
-      <td>
-        <div class="switch">
-          <label>
-            Off
-            <input type="checkbox" id="ai" disabled>
-            <span class="lever"></span>
-            On
-          </label>
-        </div>
-      </td>
-    </tr>
-    <tr>
-      <td>FPS:</td>
-      <td>
-        <p class="range-field">
-          <input type="range" id="fps" min="1" max="60" value="50">
-        </p>
-      </td>
-    </tr>
-  </table>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#" class="brand">AI Object Detection</a>
+      <div class="topbar-actions" aria-label="Display actions">
+        <button id="themeBtn" class="icon-button" type="button" title="Toggle theme" aria-label="Toggle theme">
+          <i class="material-icons">dark_mode</i>
+        </button>
+        <button id="fsBtn" class="icon-button" type="button" title="Toggle fullscreen" aria-label="Toggle fullscreen">
+          <i class="material-icons">fullscreen</i>
+        </button>
+      </div>
+    </div>
+  </header>
 
-  <div class="card-panel grey lighten-4" style="margin: 20px auto; max-width: 700px; text-align: left;">
-    <h5>AI Chat</h5>
-    <div class="chat-toolbar">
-      <button id="voiceBtn" class="btn-flat">🎙️ Start Voice Input</button>
-      <button id="speakBtn" class="btn-flat">🔊 Speak Answers</button>
-    </div>
-    <div id="chatHistory" class="chat-history"></div>
-    <div class="input-field" style="margin-bottom: 10px; margin-top: 14px;">
-      <input id="prompt" type="text" placeholder="Ask something like: Describe my desk" autocomplete="off">
-      <label for="prompt">Ask a question</label>
-    </div>
-    <button id="askBtn" class="btn waves-effect">Send</button>
-    <div id="aiAnswer" class="ai-answer" style="margin-top: 16px;"></div>
-  </div>
+  <main class="container page-shell">
+    <section class="intro">
+      <div>
+        <p class="eyebrow">Browser based computer vision</p>
+        <h1>Detect objects live from your camera or a demo image.</h1>
+        <p class="intro-copy">Run COCO-SSD object detection, tune confidence, and ask simple questions about the visible scene.</p>
+      </div>
+      <div class="intro-stats" aria-label="Detection summary">
+        <div>
+          <span id="objectCount">0</span>
+          <small>Objects</small>
+        </div>
+        <div>
+          <span id="activeFps">50</span>
+          <small>FPS target</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="app-grid">
+      <article class="workspace-panel">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Live Feed</p>
+            <h2>Detection Canvas</h2>
+          </div>
+          <div class="status-row">
+            <span id="loadingText" class="status-chip status-loading">Loading model...</span>
+            <span id="cameraStatus" class="status-chip">Awaiting camera</span>
+          </div>
+        </div>
+
+        <div class="video-panel">
+          <video playsinline autoplay muted id="video"></video>
+          <canvas id="c1" class="responsive-canvas"></canvas>
+          <img id="sampleImage" class="sample-image" src="sample.jpg" alt="Sample detection image" hidden>
+        </div>
+      </article>
+
+      <aside class="side-panel">
+        <section class="control-block">
+          <div class="panel-heading compact">
+            <div>
+              <p class="eyebrow">Controls</p>
+              <h2>Vision Settings</h2>
+            </div>
+          </div>
+
+          <div class="switch control-switch">
+            <label>
+              Off
+              <input type="checkbox" id="ai" disabled>
+              <span class="lever"></span>
+              On
+            </label>
+          </div>
+
+          <label class="range-label" for="fps">
+            <span>Frame rate</span>
+            <strong><span id="fpsValue">50</span> FPS</strong>
+          </label>
+          <input type="range" id="fps" min="1" max="60" value="50">
+
+          <label class="range-label" for="threshold">
+            <span>Confidence</span>
+            <strong id="thresholdValue">60%</strong>
+          </label>
+          <input type="range" id="threshold" min="35" max="95" step="5" value="60">
+
+          <button id="sampleBtn" class="btn primary-action waves-effect" type="button">
+            <i class="material-icons left">image_search</i>Use Demo Image
+          </button>
+          <p class="hint-text">Helpful when camera permission is blocked or unavailable.</p>
+        </section>
+
+        <section id="legend" class="control-block" aria-live="polite">
+          <p class="eyebrow">Results</p>
+          <h2>Detection Legend</h2>
+          <div id="legendContent" class="legend-content">No detections yet</div>
+        </section>
+
+        <section class="control-block chat-block">
+          <p class="eyebrow">Assistant</p>
+          <h2>Scene Chat</h2>
+          <div class="chat-toolbar" aria-label="Chat tools">
+            <button id="voiceBtn" class="icon-text-button" type="button">
+              <i class="material-icons">mic</i><span>Voice</span>
+            </button>
+            <button id="speakBtn" class="icon-text-button" type="button">
+              <i class="material-icons">volume_up</i><span>Speak</span>
+            </button>
+          </div>
+          <div id="chatHistory" class="chat-history"></div>
+          <div class="chat-input-row">
+            <input id="prompt" type="text" placeholder="Ask about the scene" autocomplete="off" aria-label="Ask a question">
+            <button id="askBtn" class="icon-button send-button" type="button" title="Send" aria-label="Send">
+              <i class="material-icons">send</i>
+            </button>
+          </div>
+          <div id="aiAnswer" class="ai-answer" aria-live="polite"></div>
+        </section>
+      </aside>
+    </section>
+  </main>
 
   <script>
     var modelIsLoaded = false;
+    var objectDetector = null;
 
-    // Create a ObjectDetector method
-    const objectDetector = ml5.objectDetector('cocossd', {}, modelLoaded);
-
-    // When the model is loaded
     function modelLoaded() {
       console.log("Model Loaded!");
       modelIsLoaded = true;
+      const loadingText = document.getElementById("loadingText");
+      if (loadingText) loadingText.innerText = "Model ready";
+    }
+
+    try {
+      objectDetector = ml5.objectDetector('cocossd', {}, modelLoaded);
+    } catch (error) {
+      console.error("Could not initialize object detector:", error);
+      const loadingText = document.getElementById("loadingText");
+      if (loadingText) loadingText.innerText = "Model failed to load. Check your connection and refresh.";
     }
   </script>
-  <script src="video.js"></script>
+  <script src="video.js?v=3"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/materialize/1.0.0/js/materialize.min.js"></script>
 </body>
 
